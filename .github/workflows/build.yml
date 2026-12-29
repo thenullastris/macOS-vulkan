@@ -1,0 +1,24 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SR_DECOMPILE_XMX: 8G
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: chmod +x gradlew script/java_tool_wrapper.sh
+      - run: ./gradlew build --no-parallel --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2G
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: |
+            **/build/libs/*.jar
+            **/neoformruntime/*_decompile/console_output.txt
