@@ -1,24 +1,50 @@
 name: build
 on: [push, workflow_dispatch]
 jobs:
-  build:
+  native:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - name: Build glslang
+        run: |
+          cd modules/native/cpp
+          G=SRNativeMain/third_party/glslang
+          (cd $G && python3 update_glslang_sources.py)
+          cmake -S $G -B /tmp/glslang -DCMAKE_BUILD_TYPE=Release -DGLSLANG_TESTS=OFF -DCMAKE_INSTALL_PREFIX=$PWD/prebuilt/glslang/a8d28b-macos-arm64-release
+          cmake --build /tmp/glslang -j3 --target install
+          echo a8d28b > prebuilt/glslang/commit-hash.txt
+      - name: Build dylib
+        run: |
+          cd modules/native/cpp
+          cmake -S . -B buildMac -DCMAKE_BUILD_TYPE=Release -DSR_FSR=OFF -DSR_FSR4=OFF -DSR_XESS=OFF -DSR_NGX=OFF -DSR_STREAMLINE=OFF -DFT_DISABLE_HARFBUZZ=TRUE -DFT_DISABLE_PNG=TRUE -DFT_DISABLE_BROTLI=TRUE -DFT_DISABLE_BZIP2=TRUE -DFT_DISABLE_ZLIB=TRUE
+          cmake --build buildMac -j3
+          otool -L output/lib/*.dylib
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dylib
+          path: modules/native/cpp/output/lib/*.dylib
+  jar:
+    needs: native
     runs-on: ubuntu-latest
     env:
       SR_DECOMPILE_XMX: 8G
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v6
+        with:
+          name: dylib
+          path: modules/common/src/main/resources/lib
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 25
       - run: chmod +x gradlew script/java_tool_wrapper.sh
       - run: ./gradlew build --no-parallel --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2G
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/upload-artifact@v6
         with:
           name: out
-          path: |
-            **/build/libs/*.jar
-            **/neoformruntime/*_decompile/console_output.txt
+          path: modules/fabric/build/libs/*.jar

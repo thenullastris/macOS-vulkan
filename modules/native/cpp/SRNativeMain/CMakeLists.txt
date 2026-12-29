@@ -67,6 +67,11 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")
     set(GLSLANG_LIBRARY_PREFIX "lib")
     set(GLSLANG_LIBRARY_EXTENSION ".a")
     set(GLSLANG_LIBRARY_DEBUG_SUFFIX "")
+elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    set(GLSLANG_PREBUILT_PLATFORM "macos-arm64")
+    set(GLSLANG_LIBRARY_PREFIX "lib")
+    set(GLSLANG_LIBRARY_EXTENSION ".a")
+    set(GLSLANG_LIBRARY_DEBUG_SUFFIX "")
 else()
     message(FATAL_ERROR
         "glslang 预编译库不支持平台: ${CMAKE_SYSTEM_NAME}"
